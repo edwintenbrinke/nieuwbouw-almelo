@@ -4,7 +4,7 @@
   python3 sync.py          eenmalig bijwerken
   python3 sync.py server   site op http://localhost:4350 met een knop om bij te werken
 
-Aanbod: zah.nl (koopaanbod van Pararius). Alleen pagina's die hun robots.txt toestaat, één per seconde.
+Aanbod: zah.nl (koopaanbod van Pararius) en de sites van makelaars rond Almelo (makelaars.py). Alleen pagina's die hun robots.txt toestaat, één per seconde.
 Bouwjaar, oppervlakte en plek op de kaart: BAG van het Kadaster, via PDOK.
 """
 import html, json, math, os, re, subprocess, sys, threading, time, unicodedata
@@ -12,6 +12,8 @@ import urllib.error, urllib.parse, urllib.request, urllib.robotparser
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+import makelaars
 
 MAP = os.path.dirname(os.path.abspath(__file__))
 UIT = os.path.join(MAP, 'bestaand.js')
@@ -150,8 +152,8 @@ def schrijf(pad, inhoud):
     os.replace(pad + '.tmp', pad)
 
 
-def verzamel():
-    lijst, huizen, verwacht, gemist = plaatsen(), {}, 0, {}
+def verzamel(lijst):
+    huizen, verwacht, gemist = {}, 0, {}
     if not lijst:
         raise RuntimeError('Geen plaatsen gevonden. Is de sitemap van zah.nl veranderd?')
     # afgebroken sync van kort geleden: verdergaan met de plaatsen die nog niet gelezen zijn
@@ -227,8 +229,42 @@ def vermoed_recreatie(huizen):
             x['recr'] = 'misschien' if x['soort'] == 'huis' and (goedkoop or nummer(x) in parken) else False
 
 
+def adres_sleutel(straat, plaats):
+    # "10 c", "10-C" en "10c" zijn hetzelfde nummer
+    return re.sub(r'(?<=\d)-(?=[a-z])', '', slug(straat)), slug(re.sub(r'\(.*?\)', '', plaats))
+
+
+def kies_jaar(h):
+    """Oud gebouw dat later tot woning is verbouwd: het jaar uit de advertentie telt, het Kadaster kent alleen het gebouw."""
+    if h['jaarAdv'] and h['jaar'] + 5 < h['jaarAdv'] <= datetime.now().year + 2:
+        h.update(jaar=h['jaarAdv'], jaarAdv=None, jaarPand=h['jaar'])
+
+
+def voeg_samen(pararius, van_makelaars):
+    """Eén keer per adres. De makelaar zelf weet het beste of een huis onder bod is."""
+    per_adres = {}
+    for x in pararius + van_makelaars:
+        k = adres_sleutel(x['straat'], x['plaats'])
+        if k not in per_adres:
+            per_adres[k] = x
+        else:
+            e = per_adres[k]
+            for v in ('prijs', 'm2', 'kamers', 'perceel', 'jaar', 'wijk'):
+                e[v] = e[v] or x[v]
+            e['badge'] = e['badge'] or x['badge']
+    return list(per_adres.values())
+
+
 def sync():
-    huizen, verwacht, gemist = verzamel()
+    lijst = plaatsen()
+    # de makelaars lezen tegelijk met zah.nl: het zijn andere sites
+    with ThreadPoolExecutor(1) as t:
+        extra = t.submit(makelaars.verzamel, set(lijst))
+        huizen, verwacht, gemist = verzamel(lijst)
+        if not extra.done():
+            meld('Laatste makelaars lezen', .7)
+        van_makelaars, verslag = extra.result()
+    huizen = voeg_samen(huizen, van_makelaars)
     cache = lees_json(CACHE)
     klaar, tel, slot = [], [0], threading.Lock()
 
@@ -251,10 +287,13 @@ def sync():
             'naam': x['straat'], 'plaats': x['plaats'], 'wijk': x['wijk'], 'lat': b[0], 'lon': b[1], 'km': round(km, 1),
             'prijs': x['prijs'], 'soort': x['soort'], 'm2': x['m2'] or b[3], 'perceel': x['perceel'], 'kamers': x['kamers'],
             'jaar': jaar, 'bag': bool(b[2]), 'jaarAdv': x['jaar'] if b[2] and x['jaar'] and x['jaar'] != b[2] else None,
-            'recr': b[4], 'bod': bool(re.search(r'onder bod|voorbehoud', x['badge'], re.I)), 'url': x['url']})
+            'recr': b[4], 'bod': bool(re.search(r'onder bod|voorbehoud', x['badge'], re.I)), 'url': x['url'],
+            **({'mk': x['bron']} if x.get('bron') else {})})
 
     with ThreadPoolExecutor(6) as t:
         list(t.map(vul, [x for x in huizen if not re.match(r'verkocht$', x['badge'], re.I)]))
+    for x in klaar:
+        kies_jaar(x)
     vermoed_recreatie(klaar)
     # hetzelfde huis via twee makelaars: één keer tonen
     klaar = list({(x['naam'], x['plaats'], x['prijs'], x['m2']): x for x in klaar}.values())
@@ -268,7 +307,9 @@ def sync():
     schrijf(UIT, 'window.BESTAAND=' + json.dumps({'bijgewerkt': datetime.now().strftime('%Y-%m-%dT%H:%M'), 'huizen': klaar},
                                                  ensure_ascii=False).replace('{"naam"', '\n{"naam"').replace('</', '<\\/') + ';\n')
     os.remove(TUSSEN)
-    print(f'{len(huizen)} van {verwacht} advertenties gelezen, {len(klaar)} huizen binnen {STRAAL} km.')
+    print(f'{verwacht} advertenties op zah.nl, {len(van_makelaars)} bij makelaars, {len(klaar)} verschillende huizen binnen {STRAAL} km.')
+    for k, v in verslag.items():
+        print(f'  {k}: {v}')
     if gemist:
         print('Niet volledig: ' + ', '.join(f'{k} ({v} gemist)' for k, v in sorted(gemist.items(), key=lambda z: -z[1])))
     meld(f'Klaar: {len(klaar)} huizen', 1)
