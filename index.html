@@ -13,18 +13,21 @@
 <body>
 <header>
   <h1>Nieuwbouw rond Almelo</h1>
-  <input id="zoek" type="search" placeholder="Zoek op plaats of project" aria-label="Zoek op plaats of project">
+  <input id="zoek" type="search" placeholder="Zoek op plaats, straat of project" aria-label="Zoek op plaats, straat of project">
   <button id="filterknop" type="button" aria-expanded="false" aria-controls="filters">Filters</button>
   <button id="favknop" type="button" aria-pressed="false">Bewaard <span id="favn">0</span></button>
 </header>
 <form id="filters" autocomplete="off">
+  <fieldset><legend>Aanbod</legend><div class="seg" id="aanbod"><button type="button" data-aanbod="nieuw">Nieuwbouw</button><button type="button" data-aanbod="bestaand">Bestaand</button><button type="button" data-aanbod="alles">Alles</button></div></fieldset>
+  <fieldset id="oudvak"><legend>Leeftijd bestaand huis</legend><select id="oud" aria-label="Maximale leeftijd van een bestaand huis"><option value="0">Alle bouwjaren</option></select>
+    <label class="vink"><input type="checkbox" id="recr"> Ook vakantiewoningen</label></fieldset>
   <fieldset class="afstand"><legend>Afstand tot Almelo</legend><div class="seg" id="afstand"></div></fieldset>
   <fieldset><legend>Prijs</legend><div class="rij">
     <select id="pmin" aria-label="Minimumprijs"></select><span>tot</span><select id="pmax" aria-label="Maximumprijs"></select></div></fieldset>
   <fieldset><legend>Minimaal</legend><div class="rij">
     <select id="slk" aria-label="Minimum aantal slaapkamers"><option value="0">Slaapkamers</option><option value="1">1+ slaapkamer</option><option value="2">2+ slaapkamers</option><option value="3">3+ slaapkamers</option><option value="4">4+ slaapkamers</option></select>
     <select id="m2" aria-label="Minimale woonoppervlakte"><option value="0">Oppervlakte</option><option value="50">50+ m²</option><option value="75">75+ m²</option><option value="100">100+ m²</option><option value="125">125+ m²</option><option value="150">150+ m²</option></select></div></fieldset>
-  <fieldset><legend>Tonen</legend><div class="vinken">
+  <fieldset id="tonen"><legend>Tonen</legend><div class="vinken">
     <label class="vink"><input type="checkbox" id="koop" checked> Nu te koop</label>
     <label class="vink"><input type="checkbox" id="binnenkort" checked> Binnenkort of in plan</label>
     <label class="vink"><input type="checkbox" id="mix"> Deels bestaand gebouw</label>
@@ -34,9 +37,11 @@
 <main>
   <section id="lijst" aria-label="Projecten">
     <div class="balk"><p id="aantal" role="status"></p>
-      <select id="sorteer" aria-label="Sorteren"><option value="km">Dichtbij eerst</option><option value="laag">Prijs laag-hoog</option><option value="hoog">Prijs hoog-laag</option><option value="vrij">Meeste vrij</option></select></div>
+      <select id="sorteer" aria-label="Sorteren"><option value="km">Dichtbij eerst</option><option value="laag">Prijs laag-hoog</option><option value="hoog">Prijs hoog-laag</option><option value="nieuwst">Nieuwste bouwjaar</option><option value="vrij">Meeste vrij</option></select></div>
+    <div id="sync" hidden><p id="synctekst" role="status"></p><progress id="syncbalk" max="1" hidden></progress><button id="syncknop" type="button" hidden>Bijwerken</button></div>
     <p id="onb" hidden></p>
     <div id="kaarten"></div>
+    <button type="button" id="meer" hidden></button>
     <footer>
       <details><summary>Niet opgenomen (<span id="nweg"></span>)</summary><p>Deze projecten kwam ik tegen, maar ze zijn geen nieuwbouw, niet meer te koop of niet te controleren.</p><ul id="weg"></ul></details>
       <p id="bronnen"></p>
@@ -49,6 +54,7 @@
 <script src="vendor/leaflet.min.js"></script>
 <script src="vendor/leaflet.markercluster.min.js"></script>
 <script src="data.js"></script>
+<script src="bestaand.js" onerror="window.BESTAAND=null"></script>
 <script src="app.js"></script>
 </body>
 </html>

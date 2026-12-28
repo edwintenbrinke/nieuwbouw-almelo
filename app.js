@@ -1,9 +1,14 @@
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const P = window.PROJECTEN.map((p, i) => ({...p, i, id: p.naam + '|' + p.plaats}));
+const BESTAAND = window.BESTAAND || null, NU = new Date().getFullYear();
+// Losse huizen (uit sync.py) krijgen dezelfde vorm als projecten. Kamers min de woonkamer is een schatting van de slaapkamers.
+const huis = h => ({...h, best: true, id: h.url, status: 'te koop', gem: '', t: [h.soort], prijs: h.prijs ? [h.prijs, h.prijs] : null, m2: h.m2 ? [h.m2, h.m2] : null,
+  slk: h.kamers ? [Math.max(1, h.kamers - 1), Math.max(1, h.kamers - 1)] : null});
+const P = [...window.PROJECTEN.map(p => ({...p, id: p.naam + '|' + p.plaats})), ...(BESTAAND?.huizen ?? []).map(huis)].map((p, i) => ({...p, i}));
 const ALMELO = [52.3567, 6.6625];
-const TYPES = {rij:'Rij- of hoekwoning', '2kap':'Twee-onder-een-kap', vrij:'Vrijstaand', gelijk:'Gelijkvloers of bungalow', app:'Appartement', kavel:'Bouwkavel', ovg:'Nog niet bekend'};
+const TYPES = {rij:'Rij- of hoekwoning', '2kap':'Twee-onder-een-kap', vrij:'Vrijstaand', gelijk:'Gelijkvloers of bungalow', app:'Appartement', huis:'Huis', kavel:'Bouwkavel', ovg:'Nog niet bekend'};
+const LEEFTIJDEN = [5, 10, 15, 20, 30, 50];
 const AFSTANDEN = [5, 10, 15, 25, 35, 50];
 // Sfeerbeelden (Unsplash) voor projecten zonder eigen foto: [foto-id, fotograaf]
 const SFEER = {
@@ -18,6 +23,7 @@ const SFEER = {
 const sfeerSoort = p => p.kavel ? 'kavel' : p.t[0] === 'app' ? 'app' : p.t.includes('vrij') ? 'vrij' : p.t[0] === 'gelijk' ? 'gelijk' : 'rij';
 const teller = {};
 for (const p of P) {
+  if (p.best) continue;
   const k = sfeerSoort(p);
   if (!p.img) teller[k] = (teller[k] ?? -1) + 1;
   p.sfeer = SFEER[k][(teller[k] ?? 0) % SFEER[k].length];
@@ -30,15 +36,17 @@ const euro = n => '€ ' + n.toLocaleString('nl-NL');
 const kort = n => n >= 1e6 ? '€ ' + (n / 1e6).toLocaleString('nl-NL', {maximumFractionDigits: 1}) + ' mln' : '€ ' + Math.round(n / 1000) + 'k';
 const reeks = (r, eenheid = '') => r[0] === r[1] ? r[0] + eenheid : r[0] + ' – ' + r[1] + eenheid;
 const prijs = p => !p.prijs ? 'Prijs nog niet bekend' : p.prijs[1] == null ? 'Vanaf ' + euro(p.prijs[0]) : p.prijs[0] === p.prijs[1] ? euro(p.prijs[0]) : euro(p.prijs[0]) + ' – ' + euro(p.prijs[1]);
-const status = p => p.status === 'binnenkort' ? 'Binnenkort of in plan' : p.vrij ? (p.tot ? `${p.vrij} van ${p.tot} vrij` : `${p.vrij} vrij`) : 'Te koop';
+const status = p => p.best ? (p.bod ? 'Onder bod' : 'Te koop') : p.status === 'binnenkort' ? 'Binnenkort of in plan' : p.vrij ? (p.tot ? `${p.vrij} van ${p.tot} vrij` : `${p.vrij} vrij`) : 'Te koop';
+const leeftijd = p => !p.jaar ? 'Bouwjaar onbekend' : p.jaar >= NU ? `Bouwjaar ${p.jaar}, nieuw` : `Bouwjaar ${p.jaar}, ${NU - p.jaar} jaar oud`;
 const lees = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const bewaar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
-const STD = {km: 25, types: [], pmin: 0, pmax: 0, ponb: false, slk: 0, m2: 0, koop: true, binnenkort: true, mix: false, kavels: false, sorteer: 'km'};
+const STD = {aanbod: 'nieuw', oud: 0, km: 25, types: [], pmin: 0, pmax: 0, ponb: false, slk: 0, m2: 0, koop: true, binnenkort: true, mix: false, kavels: false, recr: false, sorteer: 'km'};
 let f = {...STD, ...lees('filters', {})};
 let fav = new Set(lees('favorieten', [])), alleenFav = false, gekozen = null;
 
 // filters opbouwen
+$('oud').innerHTML += LEEFTIJDEN.map(n => `<option value="${n}">Tot ${n} jaar oud</option>`).join('');
 $('afstand').innerHTML = AFSTANDEN.map(k => `<button type="button" data-km="${k}">${k} km</button>`).join('');
 $('types').innerHTML = ['rij','2kap','vrij','gelijk','app'].map(t => `<button type="button" data-t="${t}">${TYPES[t]}</button>`).join('');
 const bedragen = [200,250,300,350,400,450,500,550,600,700,800,1000].map(n => n * 1000);
@@ -48,8 +56,10 @@ $('pmax').innerHTML = '<option value="0">Geen maximum</option>' + bedragen.map(b
 function toonFilters() {
   document.querySelectorAll('[data-km]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.km === f.km));
   document.querySelectorAll('[data-t]').forEach(b => b.setAttribute('aria-pressed', f.types.includes(b.dataset.t)));
-  for (const k of ['pmin','pmax','slk','m2','sorteer']) $(k).value = f[k];
-  for (const k of ['koop','binnenkort','mix','kavels']) $(k).checked = f[k];
+  for (const k of ['oud','pmin','pmax','slk','m2','sorteer']) $(k).value = f[k];
+  for (const k of ['koop','binnenkort','mix','kavels','recr']) $(k).checked = f[k];
+  document.querySelectorAll('[data-aanbod]').forEach(b => b.setAttribute('aria-pressed', b.dataset.aanbod === f.aanbod));
+  $('oudvak').hidden = f.aanbod === 'nieuw'; $('tonen').hidden = f.aanbod === 'bestaand';
 }
 
 function past(p) {
@@ -57,12 +67,15 @@ function past(p) {
   if (q && !`${p.naam} ${p.plaats} ${p.gem} ${p.wijk ?? ''}`.toLowerCase().includes(q)) return false;
   if (alleenFav) return fav.has(p.id);
   if (p.km > f.km) return false;
-  if (p.status === 'te koop' ? !f.koop : !f.binnenkort) return false;
+  if (f.aanbod !== 'alles' && (f.aanbod === 'bestaand') !== !!p.best) return false;
+  if (!p.best && (p.status === 'te koop' ? !f.koop : !f.binnenkort)) return false;
+  if (p.recr && !f.recr) return false;
   if (p.mix && !f.mix) return false;
   if (p.kavel && !f.kavels) return false;
   // null = gegevens ontbreken, dus niet te zeggen of het past
   let onbekend = false;
-  if (f.types.length && !p.kavel) { if (p.t[0] === 'ovg') onbekend = true; else if (!p.t.some(t => f.types.includes(t))) return false; }
+  if (f.oud && p.best) { if (!p.jaar) onbekend = true; else if (NU - p.jaar > f.oud) return false; }
+  if (f.types.length && !p.kavel) { if (p.t[0] === 'ovg' || (p.t[0] === 'huis' && f.types.some(t => t !== 'app'))) onbekend = true; else if (!p.t.some(t => f.types.includes(t))) return false; }
   if (f.pmin || f.pmax) {
     if (!p.prijs) onbekend = true;
     else if ((f.pmax && p.prijs[0] > f.pmax) || (f.pmin && (p.prijs[1] ?? Infinity) < f.pmin)) return false;
@@ -76,6 +89,7 @@ const SORT = {
   km: (a, b) => a.km - b.km,
   laag: (a, b) => (a.prijs?.[0] ?? 1e12) - (b.prijs?.[0] ?? 1e12),
   hoog: (a, b) => (b.prijs ? b.prijs[1] ?? b.prijs[0] : -1) - (a.prijs ? a.prijs[1] ?? a.prijs[0] : -1),
+  nieuwst: (a, b) => (b.best ? b.jaar ?? 0 : 9999) - (a.best ? a.jaar ?? 0 : 9999) || a.km - b.km,
   vrij: (a, b) => (b.vrij ?? 0) - (a.vrij ?? 0)
 };
 
@@ -86,18 +100,18 @@ L.tileLayer('https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/standaard/EP
 const cirkel = L.circle(ALMELO, {radius: f.km * 1000, color: '#1d2624', weight: 2, dashArray: '6 6', fillColor: '#b23a1e', fillOpacity: .04, interactive: false}).addTo(map);
 L.marker(ALMELO, {icon: L.divIcon({className: 'midden', iconSize: [16, 16]}), interactive: false, keyboard: false, zIndexOffset: -1000}).addTo(map);
 const legenda = L.control({position: 'topleft'});
-legenda.onAdd = () => { const d = L.DomUtil.create('div', 'legenda'); d.innerHTML = '<span><i style="background:var(--steen)"></i>Nu te koop</span><span><i style="background:var(--plan)"></i>Binnenkort of in plan</span>'; return d; };
+legenda.onAdd = () => { const d = L.DomUtil.create('div', 'legenda'); d.innerHTML = '<span><i style="background:var(--steen)"></i>Nu te koop</span><span><i style="background:var(--plan)"></i>Binnenkort of in plan</span>' + (BESTAAND ? '<span><i style="background:var(--best)"></i>Bestaand huis</span>' : ''); return d; };
 legenda.addTo(map);
 const groep = L.markerClusterGroup({maxClusterRadius: 34, showCoverageOnHover: false, spiderfyDistanceMultiplier: 2.2,
   iconCreateFunction: c => { const n = c.getChildCount(), g = n < 10 ? 34 : 42; return L.divIcon({html: n, className: 'groep', iconSize: [g, g]}); }}).addTo(map);
-const icoon = p => { const t = p.prijs ? kort(p.prijs[0]) : p.status === 'binnenkort' ? 'Plan' : 'Te koop'; return L.divIcon({html: t, className: `pin ${p.status === 'binnenkort' ? 'binnenkort' : ''} ${gekozen === p ? 'aan' : ''}`, iconSize: [t.length * 7.4 + 14, 26]}); };
+const icoon = p => { const t = p.prijs ? kort(p.prijs[0]) : p.status === 'binnenkort' ? 'Plan' : 'Te koop'; return L.divIcon({html: t, className: `pin ${p.best ? 'best' : p.status === 'binnenkort' ? 'binnenkort' : ''} ${gekozen === p ? 'aan' : ''}`, iconSize: [t.length * 7.4 + 14, 26]}); };
 for (const p of P) {
   p.m = L.marker([p.lat, p.lon], {icon: icoon(p), title: p.naam, alt: p.naam}).on('click', () => open(p, false));
   p.m.bindTooltip(`<b>${esc(p.naam)}</b><br>${esc(p.plaats)} · ${esc(prijs(p))}`, {direction: 'top', offset: [0, -12]});
 }
 function inbeeld() { if ($('kaart').offsetWidth) map.fitBounds(L.latLng(ALMELO).toBounds(f.km * 2000), {padding: [10, 10]}); }
 
-const foto = (p, extra = '') => `<div class="foto ${extra}${p.img ? '' : ' sfeer'}"><img src="${esc(p.img || sfeerUrl(p))}" alt="" loading="lazy" data-foto="${p.i}"><small>Sfeerbeeld<span>, niet van dit project. Foto: ${esc(p.sfeer[1])} / Unsplash</span></small></div>`;
+const foto = (p, extra = '') => p.best ? (extra ? '' : `<div class="foto jaar"><b>${p.jaar ?? '?'}</b><span>${p.jaar ? 'bouwjaar' : 'bouwjaar onbekend'}</span></div>`) : `<div class="foto ${extra}${p.img ? '' : ' sfeer'}"><img src="${esc(p.img || sfeerUrl(p))}" alt="" loading="lazy" data-foto="${p.i}"><small>Sfeerbeeld<span>, niet van dit project. Foto: ${esc(p.sfeer[1])} / Unsplash</span></small></div>`;
 // Laadt de projectfoto niet, val dan terug op een sfeerbeeld
 document.addEventListener('error', e => {
   const im = e.target, vak = im.closest?.('.foto');
@@ -106,21 +120,24 @@ document.addEventListener('error', e => {
 }, true);
 const hart = p => `<button type="button" class="hart" data-fav="${p.i}" aria-pressed="${fav.has(p.id)}" aria-label="${esc(p.naam)} bewaren">${HART}</button>`;
 
-let lijst = [];
-function teken() {
+let lijst = [], toon = 100;
+function teken(houd) {
+  if (houd !== true) toon = 100;
   lijst = P.filter(p => past(p)).sort(SORT[f.sorteer]);
   const nietZeker = P.filter(p => past(p) === null).length;
-  const filterAan = f.types.length || f.pmin || f.pmax || f.slk || f.m2;
+  const filterAan = f.oud || f.types.length || f.pmin || f.pmax || f.slk || f.m2;
   $('onb').hidden = alleenFav || !(nietZeker || (f.ponb && filterAan));
-  $('onb').innerHTML = f.ponb ? 'Projecten zonder prijs, type of maat staan er ook tussen. <button type="button">Verberg ze</button>'
-    : `${nietZeker} ${nietZeker === 1 ? 'project past' : 'projecten passen'} misschien ook, maar de prijs, het type of de maat is onbekend. <button type="button">Toon ze</button>`;
-  const nk = lijst.filter(p => p.status === 'te koop').length;
-  $('aantal').textContent = lijst.length === 1 ? '1 project' : `${lijst.length} projecten, ${nk} te koop`;
-  $('kaarten').innerHTML = lijst.map(p => `<article class="pr ${gekozen === p ? 'aan' : ''}" data-i="${p.i}">${foto(p)}<div>
+  $('onb').innerHTML = f.ponb ? 'Woningen zonder prijs, type, maat of bouwjaar staan er ook tussen. <button type="button">Verberg ze</button>'
+    : `${nietZeker} ${nietZeker === 1 ? 'resultaat past' : 'resultaten passen'} misschien ook, maar de prijs, het type, de maat of het bouwjaar is onbekend. <button type="button">Toon ze</button>`;
+  const nb = lijst.filter(p => p.best).length, np = lijst.length - nb, nk = lijst.filter(p => !p.best && p.status === 'te koop').length;
+  $('aantal').textContent = [np || (!nb && f.aanbod !== 'bestaand') ? (np === 1 ? '1 project' : `${np} projecten`) + (nb || np === 1 ? '' : `, ${nk} te koop`) : '', nb || f.aanbod === 'bestaand' ? (nb === 1 ? '1 bestaand huis' : `${nb} bestaande huizen`) : ''].filter(Boolean).join(' en ');
+  $('meer').hidden = lijst.length <= toon; $('meer').textContent = `Toon meer (nog ${lijst.length - toon})`;
+  toonSync();
+  $('kaarten').innerHTML = lijst.slice(0, toon).map(p => `<article class="pr ${gekozen === p ? 'aan' : ''}" data-i="${p.i}">${foto(p)}<div>
     <h2><button type="button">${esc(p.naam)}</button></h2><p>${esc(p.plaats)}, ${p.km.toLocaleString('nl-NL')} km</p>
-    <p class="prijs">${prijs(p)}</p><p>${[p.t.filter(t => t !== 'ovg').map(t => TYPES[t]).join(', '), p.m2 && reeks(p.m2, ' m²')].filter(Boolean).join(' · ')}</p>
-    <p class="st ${p.status}">${status(p)}</p>${p.mix ? '<p class="let">Deels bestaand gebouw</p>' : ''}</div>${hart(p)}</article>`).join('')
-    || `<div class="leeg"><p>${alleenFav ? 'Je hebt nog geen projecten bewaard. Klik op het hartje bij een project.' : 'Geen projecten met deze filters. Kies een grotere afstand of een ruimere prijs.'}</p><button type="button" id="wis">Filters wissen</button></div>`;
+    <p class="prijs">${prijs(p)}</p><p>${[p.t.filter(t => t !== 'ovg').map(t => TYPES[t]).join(', '), p.m2 && reeks(p.m2, ' m²'), p.best && p.kamers && `${p.kamers} kamers`].filter(Boolean).join(' · ')}</p>
+    ${p.best ? `<p>${leeftijd(p)}</p>${p.recr ? `<p class="let">${p.recr === true ? 'Vakantiewoning' : 'Waarschijnlijk vakantiewoning'}</p>` : ''}` : ''}    <p class="st ${p.status}">${status(p)}</p>${p.mix ? '<p class="let">Deels bestaand gebouw</p>' : ''}</div>${hart(p)}</article>`).join('')
+    || `<div class="leeg"><p>${alleenFav ? 'Je hebt nog geen projecten bewaard. Klik op het hartje bij een project.' : !BESTAAND && f.aanbod === 'bestaand' ? 'Er zijn hier nog geen bestaande huizen opgehaald.' : 'Niets gevonden met deze filters. Kies een grotere afstand of een ruimere prijs.'}</p><button type="button" id="wis">Filters wissen</button></div>`;
   groep.clearLayers(); groep.addLayers(lijst.map(p => p.m));
   cirkel.setRadius(f.km * 1000);
   $('favn').textContent = fav.size; $('favknop').setAttribute('aria-pressed', alleenFav);
@@ -134,12 +151,18 @@ function open(p, zoom) {
     const z = zoom ? Math.max(map.getZoom(), 13) : map.getZoom(), paneel = $('kaart').offsetWidth > 700 ? 220 : 0;
     map.setView(map.unproject(map.project([p.lat, p.lon], z).add([paneel, 0]), z), z);
   }
+  if (p.best) return toonDetail(`<div class="foto jaar groot"><b>${p.jaar ?? '?'}</b><span>${p.jaar ? 'bouwjaar' : 'bouwjaar onbekend'}</span></div><button type="button" class="sluit" aria-label="Sluiten">×</button><div class="in">
+    <span class="st best">Bestaand huis, ${status(p).toLowerCase()}</span><h2 tabindex="-1">${esc(p.naam)}</h2><div>${esc([p.wijk, p.plaats].filter(Boolean).join(', '))}</div><p class="bedrag">${prijs(p)}</p>${p.recr ? `<p class="waarschuw">${p.recr === true ? '<b>Vakantiewoning.</b> Volgens het Kadaster heeft dit adres een logiesfunctie. Permanent wonen mag er meestal niet.' : '<b>Waarschijnlijk een vakantiewoning.</b> Dat blijkt uit de lage prijs of het adres. Vraag na of je er permanent mag wonen.'}</p>` : ''}
+    <dl>${[['Leeftijd', leeftijd(p)], ['Bouwjaar volgens advertentie', p.jaarAdv], ['Soort', TYPES[p.soort]], ['Woonoppervlakte', p.m2 && reeks(p.m2, ' m²')], ['Perceel', p.perceel && p.perceel + ' m²'], ['Kamers', p.kamers], ['Afstand', p.km.toLocaleString('nl-NL') + ' km van Almelo']].filter(x => x[1]).map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl>
+    <a class="knop" href="${esc(p.url)}" target="_blank" rel="noopener">Bekijk foto's en advertentie</a>
+    <a class="knop licht" href="https://www.google.com/maps/dir/?api=1&origin=Almelo&destination=${p.lat},${p.lon}" target="_blank" rel="noopener">Route vanaf Almelo</a>
+    <p class="klein">Aanbod van Pararius, via zah.nl. ${p.bag ? 'Bouwjaar uit het Kadaster (BAG).' : 'Bouwjaar uit de advertentie, niet bevestigd door het Kadaster.'} Bijgewerkt op ${syncDatum()}.</p></div>`);
   const r = [
     ['Beschikbaar', p.vrij ? status(p) : p.status === 'binnenkort' ? 'Nog niet in verkoop' : 'Vraag na bij de verkoper'], ['Woningen in project', p.vrij ? null : p.tot],
     ['Soort', p.t.map(t => TYPES[t]).join(', ')], ['Woonoppervlakte', p.m2 && reeks(p.m2, ' m²')], ['Perceel', p.perceel && p.perceel[1] > 1 && reeks(p.perceel, ' m²')],
     ['Slaapkamers', p.slk && reeks(p.slk)], ['Start verkoop', p.verkoop], ['Start bouw', p.bouw], ['Oplevering', p.oplev], ['Afstand', p.km.toLocaleString('nl-NL') + ' km van Almelo'], ['Gemeente', p.gem], ['Ontwikkelaar', p.van]
   ].filter(x => x[1]);
-  $('detail').innerHTML = `${foto(p, 'groot')}<button type="button" class="sluit" aria-label="Sluiten">×</button><div class="in">
+  toonDetail(`${foto(p, 'groot')}<button type="button" class="sluit" aria-label="Sluiten">×</button><div class="in">
     <span class="st ${p.status}">${p.status === 'te koop' ? 'Nu te koop' : 'Binnenkort of in plan'}</span><h2 tabindex="-1">${esc(p.naam)}</h2><div>${esc([p.wijk, p.plaats].filter(Boolean).join(', '))}</div>
     <p class="bedrag">${prijs(p)}</p>${p.prijs ? `<p class="klein">${p.exact ? 'Prijs van wat nu nog vrij is.' : p.status === 'binnenkort' ? 'Verwachte prijs.' : 'Prijs van het hele project. Wat nog vrij is, kan hiervan afwijken.'}</p>` : ''}
     ${p.mix ? `<p class="waarschuw"><b>Niet alles is nieuwbouw.</b> ${esc(p.mix)}</p>` : ''}${p.note ? `<p>${esc(p.note)}</p>` : ''}
@@ -147,27 +170,32 @@ function open(p, zoom) {
     <a class="knop" href="${esc(p.web || p.url)}" target="_blank" rel="noopener">${p.web ? 'Naar de projectwebsite' : 'Bekijk het aanbod'}</a>
     ${p.web && p.web !== p.url ? `<a class="knop licht" href="${esc(p.url)}" target="_blank" rel="noopener">Bekijk de advertentie</a>` : ''}
     <a class="knop licht" href="https://www.google.com/maps/dir/?api=1&origin=Almelo&destination=${p.lat},${p.lon}" target="_blank" rel="noopener">Route vanaf Almelo</a>
-    <h3>Gevonden bij</h3><ul>${p.bron.map(b => `<li>${BRON[b]}</li>`).join('')}</ul>
-    <p class="klein">Peildatum ${window.PEILDATUM}.${p.approx ? ' De plek op de kaart is bij benadering.' : ''}</p></div>`;
+    <h3>Gevonden bij</h3><ul>${p.bron.map(b => `<li>${esc(BRON[b] ?? b)}</li>`).join('')}</ul>
+    <p class="klein">Peildatum ${window.PEILDATUM}.${p.approx ? ' De plek op de kaart is bij benadering.' : ''}</p></div>`);
+}
+function toonDetail(h) {
+  $('detail').innerHTML = h;
   $('detail').hidden = false; $('detail').scrollTop = 0; $('detail').querySelector('h2').focus({preventScroll: true});
 }
 function sluit() { const p = gekozen; gekozen = null; $('detail').hidden = true; if (p) { p.m.setIcon(icoon(p)); const e = document.querySelector(`.pr[data-i="${p.i}"]`); e?.classList.remove('aan'); e?.querySelector('h2 button').focus({preventScroll: true}); } }
 function wijzig(k, v) { f[k] = v; alleenFav = false; bewaar('filters', f); toonFilters(); teken(); if (k === 'km') inbeeld(); }
 
 $('afstand').onclick = e => e.target.dataset.km && wijzig('km', +e.target.dataset.km);
+$('aanbod').onclick = e => e.target.dataset.aanbod && wijzig('aanbod', e.target.dataset.aanbod);
+$('meer').onclick = () => { toon += 100; teken(true); };
 $('types').onclick = e => { const t = e.target.dataset.t; if (t) wijzig('types', f.types.includes(t) ? f.types.filter(x => x !== t) : [...f.types, t]); };
-for (const k of ['pmin','pmax','slk','m2']) $(k).onchange = e => wijzig(k, +e.target.value);
+for (const k of ['oud','pmin','pmax','slk','m2']) $(k).onchange = e => wijzig(k, +e.target.value);
 $('sorteer').onchange = e => { f.sorteer = e.target.value; bewaar('filters', f); teken(); };
-for (const k of ['koop','binnenkort','mix','kavels']) $(k).onchange = e => wijzig(k, e.target.checked);
+for (const k of ['koop','binnenkort','mix','kavels','recr']) $(k).onchange = e => wijzig(k, e.target.checked);
 $('onb').onclick = e => e.target.tagName === 'BUTTON' && wijzig('ponb', !f.ponb);
-$('zoek').oninput = teken; $('filters').onsubmit = e => e.preventDefault();
+$('zoek').oninput = () => teken(); $('filters').onsubmit = e => e.preventDefault();
 $('favknop').onclick = () => { alleenFav = !alleenFav; teken(); if (alleenFav && lijst.length && $('kaart').offsetWidth) map.fitBounds(L.latLngBounds(lijst.map(p => [p.lat, p.lon])).pad(.2), {maxZoom: 13}); };
 $('filterknop').onclick = () => $('filterknop').setAttribute('aria-expanded', $('filters').classList.toggle('open'));
 $('wissel').onclick = () => { const k = document.body.classList.toggle('kaart'); $('wissel').textContent = k ? 'Lijst' : 'Kaart'; if (k) { map.invalidateSize(); inbeeld(); } };
 $('kaarten').onclick = e => {
   const h = e.target.closest('[data-fav]');
-  if (h) { const p = P[h.dataset.fav]; fav.has(p.id) ? fav.delete(p.id) : fav.add(p.id); bewaar('favorieten', [...fav]); h.setAttribute('aria-pressed', fav.has(p.id)); $('favn').textContent = fav.size; if (alleenFav) teken(); return; }
-  if (e.target.id === 'wis') { const km = f.km; f = {...STD, types: [], km}; alleenFav = false; $('zoek').value = ''; bewaar('filters', f); toonFilters(); teken(); return; }
+  if (h) { const p = P[h.dataset.fav]; fav.has(p.id) ? fav.delete(p.id) : fav.add(p.id); bewaar('favorieten', [...fav]); h.setAttribute('aria-pressed', fav.has(p.id)); $('favn').textContent = fav.size; if (alleenFav) teken(true); return; }
+  if (e.target.id === 'wis') { const {km, aanbod} = f; f = {...STD, types: [], km, aanbod}; alleenFav = false; $('zoek').value = ''; bewaar('filters', f); toonFilters(); teken(); return; }
   const a = e.target.closest('.pr'); if (a) open(P[a.dataset.i], true);
 };
 $('detail').onclick = e => e.target.closest('.sluit') && sluit();
@@ -176,5 +204,28 @@ addEventListener('keydown', e => e.key === 'Escape' && !$('detail').hidden && sl
 $('nweg').textContent = window.AFGEVALLEN.length;
 $('weg').innerHTML = window.AFGEVALLEN.map(a => `<li>${a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.naam)}</a>` : esc(a.naam)}, ${esc(a.plaats)}: ${esc(a.reden)}.</li>`).join('');
 $('bronnen').textContent = `Peildatum ${window.PEILDATUM}. Afstanden zijn hemelsbreed vanaf het centrum van Almelo. Prijzen en beschikbaarheid veranderen snel, dus controleer ze bij de verkoper.`;
+
+// Bijwerken kan alleen als de site draait via sync.py (start.command); online is er geen server die dit kan doen
+let sync = null, wasBezig = false;
+function syncDatum() { return new Date(BESTAAND.bijgewerkt).toLocaleString('nl-NL', {day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'}); }
+function toonSync() {
+  $('sync').hidden = f.aanbod === 'nieuw' && !sync?.bezig;
+  $('synctekst').textContent = sync?.bezig ? sync.tekst : sync?.fout ? 'Bijwerken mislukt. ' + sync.fout
+    : BESTAAND ? `Bestaande huizen bijgewerkt op ${syncDatum()}.` : sync ? 'Nog geen bestaande huizen opgehaald.' : 'Bestaande huizen zie je alleen op de computer waar je ze ophaalt. Open daar start.command.';
+  $('syncbalk').hidden = !sync?.bezig; $('syncbalk').value = sync?.deel ?? 0; $('syncknop').hidden = !sync || sync.bezig;
+}
+async function volgSync(start) {
+  try {
+    const r = await fetch('api/sync', start ? {method: 'POST', headers: {'X-Sync': '1'}} : {cache: 'no-store'});
+    if (!r.ok || !r.headers.get('content-type')?.includes('json')) return;
+    sync = await r.json();
+  } catch { if (!wasBezig) return; sync = {bezig: false, fout: 'De server op je computer is gestopt.'}; }
+  if (wasBezig && !sync.bezig && !sync.fout) return location.reload();
+  wasBezig = sync.bezig; toonSync();
+  if (sync.bezig) setTimeout(volgSync, 1500);
+}
+$('syncknop').onclick = () => volgSync(true);
+
 toonFilters(); teken(); inbeeld();
+if (['localhost', '127.0.0.1'].includes(location.hostname)) volgSync();
 }

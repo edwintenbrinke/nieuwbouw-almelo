@@ -4,6 +4,17 @@ Interactieve kaart met nieuwbouw-koopprojecten binnen 50 km van Almelo. Peildatu
 
 Openen: dubbelklik op `index.html`. Er is geen build of installatie nodig, wel internet voor de kaart en foto's.
 
+## Bestaande huizen
+
+Dubbelklik op `start.command` en kies in de site **Bestaand** of **Alles**. Met **Bijwerken** haal je het aanbod opnieuw op. Dat kan ook met `python3 sync.py`.
+
+- Aanbod: zah.nl, met het koopaanbod van Pararius. Het script leest alleen pagina's die hun robots.txt toestaat, één per seconde.
+- Bouwjaar en plek op de kaart: BAG van het Kadaster, via PDOK. Staat een adres daar niet in, dan geldt het bouwjaar uit de advertentie.
+- Het resultaat staat in `bestaand.js`. Dat bestand gaat niet mee naar GitHub, want het is het aanbod van anderen.
+- Slaapkamers staan niet in de bron. Het filter rekent met het aantal kamers min één.
+
+## Bestanden
+
 - `data.js`: alle projecten, één per regel. Aanpassen of toevoegen kan direct in dit bestand. Onderaan staan de afgevallen projecten met reden.
 - `app.js`, `style.css`, `index.html`: de app.
 - `vendor/`: Leaflet 1.9.4 en Leaflet.markercluster 1.5.3.
