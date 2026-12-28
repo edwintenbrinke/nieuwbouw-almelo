@@ -61,9 +61,8 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:0 18px;margin:18px 0}dt,dd{pa
 .foto.jaar{align-content:center;background:#e4ece1;color:var(--best);text-align:center}.foto.jaar b{font-size:26px;line-height:1.1;font-weight:650}.foto.jaar span{font-size:13px;line-height:1.3}#detail .foto.jaar{height:130px}#detail .foto.jaar b{font-size:42px}
 #oudvak .vink{margin-top:6px}
 #sync{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--lijn);font-size:14px}#sync p{margin:0;flex:1 1 200px}#sync progress{flex:1 0 100%;height:8px;accent-color:var(--best)}
-#syncknop,#telknop,#slot button,#meer{border:1px solid #b9c1bd;background:#fff;border-radius:6px;padding:8px 12px;cursor:pointer}#syncknop:hover,#telknop:hover,#slot button:hover,#meer:hover{background:var(--vlak)}#meer{display:block;margin:16px auto}
+#syncknop,#meer{border:1px solid #b9c1bd;background:#fff;border-radius:6px;padding:8px 12px;cursor:pointer}#syncknop:hover,#meer:hover{background:var(--vlak)}#meer{display:block;margin:16px auto}
 .sheetkop,.sheetvoet{display:none}
-#slot{flex:1 0 100%}#slot label{display:block;margin-bottom:5px}#slot input[type=password]{flex:1;padding:8px 10px;border:1px solid #b9c1bd;border-radius:6px}#slot #slotfout{color:var(--steen);font-weight:600}#slotfout:empty{display:none}
 #mini{display:none}
 @media(max-width:860px){
  body{font-size:16px;height:100dvh;overflow:hidden;-webkit-tap-highlight-color:transparent}
@@ -88,7 +87,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:0 18px;margin:18px 0}dt,dd{pa
  .vinken{grid-template-columns:1fr;gap:0}.vink{min-height:44px;font-size:16px;gap:12px;white-space:normal}.vink input{width:22px;height:22px}
  main{grid-template-columns:1fr}#lijst{grid-area:1/1;border:0;padding-bottom:calc(84px + env(safe-area-inset-bottom));overscroll-behavior:contain}
  .balk{padding:8px 14px}.balk p{font-size:15px;line-height:1.25}.balk select{width:auto;max-width:48%;min-height:44px}
- #sync{padding:10px 14px;font-size:15px}#sync button{min-height:44px}#slot input[type=password]{font-size:16px;min-height:44px}#onb{padding:10px 14px;font-size:15px}#onb button{padding:6px 0}
+ #sync{padding:10px 14px;font-size:15px}#sync button{min-height:44px}#onb{padding:10px 14px;font-size:15px}#onb button{padding:6px 0}
  .pr{grid-template-columns:116px 1fr 44px;gap:12px;padding:14px 6px 14px 14px}.foto{width:116px;height:112px;border-radius:8px}.pr h2{font-size:17px}.pr p{font-size:15px}.pr .prijs{font-size:17px}.hart{width:44px;height:44px;padding:10px}
  #kaartvak{display:none;grid-area:1/1}body.kaart #kaartvak{display:block}body.kaart #lijst{display:none}
  .pin{font-size:14px}.leaflet-bottom.leaflet-left{display:none}.legenda{font-size:14px}

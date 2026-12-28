@@ -42,8 +42,7 @@
   <section id="lijst" aria-label="Projecten">
     <div class="balk"><p id="aantal" role="status"></p>
       <select id="sorteer" aria-label="Sorteren"><option value="km">Dichtbij eerst</option><option value="laag">Prijs laag-hoog</option><option value="hoog">Prijs hoog-laag</option><option value="nieuwst">Nieuwste bouwjaar</option><option value="vrij">Meeste vrij</option></select></div>
-    <div id="sync" hidden><p id="synctekst" role="status"></p><progress id="syncbalk" max="1" hidden></progress><button id="syncknop" type="button" hidden>Bijwerken</button><button id="telknop" type="button" hidden></button>
-      <form id="slot" hidden><input type="text" name="username" value="nieuwbouwkaart" autocomplete="username" hidden><label for="ww"></label><div class="rij"><input id="ww" type="password" required><button type="submit"></button></div><p id="slotfout" role="alert"></p></form></div>
+    <div id="sync" hidden><p id="synctekst" role="status"></p><progress id="syncbalk" max="1" hidden></progress><button id="syncknop" type="button" hidden>Bijwerken</button></div>
     <p id="onb" hidden></p>
     <div id="kaarten"></div>
     <button type="button" id="meer" hidden></button>
@@ -59,6 +58,7 @@
 <script src="vendor/leaflet.min.js"></script>
 <script src="vendor/leaflet.markercluster.min.js"></script>
 <script src="data.js"></script>
-<script src="kluis.js"></script>
+<script src="bestaand.js" onerror="window.BESTAAND=null"></script>
+<script src="app.js"></script>
 </body>
 </html>

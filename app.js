@@ -238,44 +238,12 @@ $('bronnen').textContent = `Peildatum ${window.PEILDATUM}. Afstanden zijn hemels
 // Bijwerken kan alleen als de site draait via sync.py (start.command); online is er geen server die dit kan doen
 let sync = null, wasBezig = false;
 function syncDatum() { return new Date(BESTAAND.bijgewerkt).toLocaleString('nl-NL', {day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'}); }
-let slotOpen = false;
 function toonSync() {
-  const opSlot = !BESTAAND && !!KLUIS.pakket;
   $('sync').hidden = f.aanbod === 'nieuw' && !sync?.bezig;
   $('synctekst').textContent = sync?.bezig ? sync.tekst : sync?.fout ? sync.fout
-    : BESTAAND ? `Bestaande huizen bijgewerkt op ${syncDatum()}.` : opSlot ? 'De bestaande huizen staan achter een wachtwoord.'
-    : sync ? 'Nog geen bestaande huizen opgehaald.' : 'De bestaande huizen staan nog niet online. Open start.command op je Mac en kies "Zet op telefoon".';
+    : BESTAAND ? `Bestaande huizen bijgewerkt op ${syncDatum()}.` : 'Nog geen bestaande huizen opgehaald.';
   $('syncbalk').hidden = !sync?.bezig; $('syncbalk').value = sync?.deel ?? 0; $('syncknop').hidden = !sync || sync.bezig;
-  $('telknop').hidden = !sync || sync.bezig || !BESTAAND;
-  $('telknop').textContent = !sync?.telefoon ? 'Zet op telefoon' : sync.telefoon === BESTAAND?.bijgewerkt ? 'Ander wachtwoord' : 'Telefoon bijwerken';
-  $('slot').hidden = !(opSlot && !sync) && !slotOpen;
-  $('slot').querySelector('label').textContent = slotOpen ? 'Kies een wachtwoord van minstens 12 tekens. Je vult het één keer in op je telefoon.' : 'Wachtwoord';
-  $('slot').querySelector('[type=submit]').textContent = slotOpen ? 'Zet online' : 'Open';
-  $('ww').autocomplete = slotOpen ? 'new-password' : 'current-password';
 }
-async function naarTelefoon(wachtwoord) {
-  const knop = $('telknop'); knop.disabled = true; $('synctekst').textContent = 'Versleutelen en online zetten';
-  try {
-    const {k, pakket} = await KLUIS.versleutel(window.BESTAAND, wachtwoord);
-    const r = await fetch('api/telefoon', {method: 'POST', headers: {'X-Sync': '1', 'Content-Type': 'application/json'}, body: JSON.stringify(pakket)});
-    const uit = await r.json();
-    if (!r.ok) throw Error(uit.fout);
-    KLUIS.bewaar(k); sync = uit; slotOpen = false; $('ww').value = ''; toonSync();
-    $('synctekst').textContent = 'Klaar. Binnen een paar minuten staat de lijst op je telefoon.';
-  } catch (e) { toonSync(); $('synctekst').textContent = 'Online zetten mislukt. ' + e.message; }
-  knop.disabled = false;
-}
-$('telknop').onclick = () => { if (KLUIS.heeftSleutel() && sync.telefoon && sync.telefoon !== BESTAAND.bijgewerkt) return naarTelefoon(); slotOpen = !slotOpen; toonSync(); if (slotOpen) $('ww').focus(); };
-$('slot').onsubmit = async e => {
-  e.preventDefault(); $('slotfout').textContent = '';
-  const ww = $('ww').value, knop = $('slot').querySelector('[type=submit]');
-  if (slotOpen && ww.length < 12) return void ($('slotfout').textContent = 'Gebruik minstens 12 tekens.');
-  knop.disabled = true;
-  if (slotOpen) await naarTelefoon(ww);
-  else if (await KLUIS.ontgrendel(ww)) return location.reload();
-  else $('slotfout').textContent = 'Dat wachtwoord klopt niet.';
-  knop.disabled = false;
-};
 async function volgSync(start) {
   try {
     const r = await fetch('api/sync', start ? {method: 'POST', headers: {'X-Sync': '1'}} : {cache: 'no-store'});
@@ -289,5 +257,5 @@ async function volgSync(start) {
 $('syncknop').onclick = () => volgSync(true);
 
 toonFilters(); teken(); inbeeld();
-if (LOKAAL && location.protocol !== 'file:') volgSync();
+if (['localhost', '127.0.0.1'].includes(location.hostname)) volgSync();
 }

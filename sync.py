@@ -15,7 +15,6 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 MAP = os.path.dirname(os.path.abspath(__file__))
 UIT = os.path.join(MAP, 'bestaand.js')
-TELEFOON = os.path.join(MAP, 'bestaand.enc.json')
 CACHE = os.path.join(MAP, '.cache', 'bag.json')
 TUSSEN = os.path.join(MAP, '.cache', 'tussenstand.json')
 MIDDEN, STRAAL, POORT = (52.3567, 6.6625), 50, int(os.environ.get('POORT', 4350))
@@ -278,6 +277,8 @@ def sync():
 def sync_veilig():
     try:
         sync()
+        meld('Online zetten', 1)
+        publiceer()
     except Exception as e:
         stand['fout'] = str(e) or type(e).__name__
         print('Mislukt:', stand['fout'], file=sys.stderr)
@@ -285,22 +286,20 @@ def sync_veilig():
         stand['bezig'] = False
 
 
-def publiceer(pakket):
-    """Zet de in de browser versleutelde lijst op GitHub Pages. Het wachtwoord komt hier nooit langs."""
-    velden = {'salt': str, 'rondes': int, 'iv': str, 'bijgewerkt': str, 'data': str}
-    if set(pakket) != set(velden) or not all(isinstance(pakket[k], t) for k, t in velden.items()):
-        raise ValueError('Ongeldig pakket')
-    schrijf(TELEFOON, json.dumps(pakket))
+def publiceer():
+    """Zet de nieuwe huizenlijst op GitHub Pages."""
     omgeving = {**os.environ, 'PATH': os.environ.get('PATH', '') + ':/opt/homebrew/bin:/usr/local/bin', 'GIT_TERMINAL_PROMPT': '0'}
 
     def git(*a):
         r = subprocess.run(['git', *a], cwd=MAP, env=omgeving, capture_output=True, text=True, timeout=90)
         if r.returncode:
-            raise RuntimeError('Uploaden naar GitHub lukte niet: ' + (r.stderr or r.stdout).strip()[-300:])
+            raise RuntimeError('De lijst is hier bijgewerkt, maar online zetten lukte niet. ' + (r.stderr or r.stdout).strip()[-300:])
+        return r.stdout
 
-    naam = os.path.basename(TELEFOON)
-    git('add', '--', naam)
-    git('commit', '-q', '-m', 'Versleutelde huizenlijst bijgewerkt', '--', naam)
+    naam = os.path.basename(UIT)
+    if git('status', '--porcelain', '--', naam):
+        git('add', '--', naam)
+        git('commit', '-q', '-m', 'Bestaande huizen bijgewerkt', '--', naam)
     git('-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential', 'push', '-q', 'origin', 'HEAD:main')
 
 
@@ -315,8 +314,8 @@ class Server(SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
-    def antwoord(self, code=200, fout=None):
-        b = json.dumps({**stand, 'telefoon': lees_json(TELEFOON).get('bijgewerkt'), **({'fout': fout} if fout else {})}).encode()
+    def antwoord(self, code=200):
+        b = json.dumps(stand).encode()
         self.send_response(code)
         self.send_header('Content-Type', 'application/json')
         self.send_header('Content-Length', str(len(b)))
@@ -328,18 +327,9 @@ class Server(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         # de eigen header voorkomt dat een andere website de sync kan starten
-        if self.path not in ('/api/sync', '/api/telefoon') or self.headers.get('X-Sync') != '1' \
+        if self.path != '/api/sync' or self.headers.get('X-Sync') != '1' \
                 or self.headers.get('Host') not in (f'localhost:{POORT}', f'127.0.0.1:{POORT}'):
             return self.send_error(403)
-        if self.path == '/api/telefoon':
-            n = int(self.headers.get('Content-Length') or 0)
-            if not 0 < n < 10_000_000:
-                return self.send_error(413)
-            try:
-                publiceer(json.loads(self.rfile.read(n)))
-            except Exception as e:
-                return self.antwoord(500, str(e))
-            return self.antwoord()
         if not stand['bezig']:
             stand.update(bezig=True, fout=None, tekst='Starten', deel=0)
             threading.Thread(target=sync_veilig, daemon=True).start()
