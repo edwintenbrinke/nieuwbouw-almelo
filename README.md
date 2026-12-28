@@ -11,6 +11,7 @@ Dubbelklik op `start.command` en kies in de site **Bestaand** of **Alles**. Met 
 - Aanbod: zah.nl, met het koopaanbod van Pararius. Het script leest alleen pagina's die hun robots.txt toestaat, één per seconde.
 - Bouwjaar en plek op de kaart: BAG van het Kadaster, via PDOK. Staat een adres daar niet in, dan geldt het bouwjaar uit de advertentie.
 - Het resultaat staat in `bestaand.js`. Dat bestand gaat niet mee naar GitHub, want het is het aanbod van anderen.
+- **Zet op telefoon** versleutelt de lijst in je browser (AES-256, sleutel via PBKDF2) en zet `bestaand.enc.json` op GitHub. Het wachtwoord komt nergens te staan. Kwijt? Kies dan een nieuw wachtwoord op je computer.
 - Slaapkamers staan niet in de bron. Het filter rekent met het aantal kamers min één.
 
 ## Bestanden

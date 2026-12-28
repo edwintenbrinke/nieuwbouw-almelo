@@ -32,7 +32,7 @@ const sfeerUrl = p => `https://images.unsplash.com/photo-${p.sfeer[0]}?auto=form
 const HART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5 4.2 12.8a4.9 4.9 0 0 1 7-6.9l.8.8.8-.8a4.9 4.9 0 0 1 7 6.9z"/></svg>';
 const BRON = {'nieuwbouw.nl':'nieuwbouw.nl, landelijke portal met alleen nieuwbouw', gemeentesite:'NieuwbouwOffice, gemeentelijke nieuwbouwsites', projectsite:'Eigen website van het project', makelaar:'Verkopend makelaar'};
 
-const euro = n => '€ ' + n.toLocaleString('nl-NL');
+const euro = n => '€\u00a0' + n.toLocaleString('nl-NL');
 const kort = n => n >= 1e6 ? '€ ' + (n / 1e6).toLocaleString('nl-NL', {maximumFractionDigits: 1}) + ' mln' : '€ ' + Math.round(n / 1000) + 'k';
 const reeks = (r, eenheid = '') => r[0] === r[1] ? r[0] + eenheid : r[0] + ' – ' + r[1] + eenheid;
 const prijs = p => !p.prijs ? 'Prijs nog niet bekend' : p.prijs[1] == null ? 'Vanaf ' + euro(p.prijs[0]) : p.prijs[0] === p.prijs[1] ? euro(p.prijs[0]) : euro(p.prijs[0]) + ' – ' + euro(p.prijs[1]);
@@ -94,7 +94,8 @@ const SORT = {
 };
 
 // kaart
-const map = L.map('kaart', {zoomControl: false, minZoom: 8, zoomSnap: .5}).setView(ALMELO, 10);
+const mob = matchMedia('(max-width: 860px)');
+const map = L.map('kaart', {zoomControl: false, minZoom: 8, zoomSnap: mob.matches ? .1 : .5}).setView(ALMELO, 10);
 L.control.zoom({position: 'bottomleft', zoomInTitle: 'Inzoomen', zoomOutTitle: 'Uitzoomen'}).addTo(map);
 L.tileLayer('https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/standaard/EPSG:3857/{z}/{x}/{y}.png', {maxZoom: 19, attribution: 'Kaart: <a href="https://www.pdok.nl">PDOK</a> / Kadaster'}).addTo(map);
 const cirkel = L.circle(ALMELO, {radius: f.km * 1000, color: '#1d2624', weight: 2, dashArray: '6 6', fillColor: '#b23a1e', fillOpacity: .04, interactive: false}).addTo(map);
@@ -104,10 +105,10 @@ legenda.onAdd = () => { const d = L.DomUtil.create('div', 'legenda'); d.innerHTM
 legenda.addTo(map);
 const groep = L.markerClusterGroup({maxClusterRadius: 34, showCoverageOnHover: false, spiderfyDistanceMultiplier: 2.2,
   iconCreateFunction: c => { const n = c.getChildCount(), g = n < 10 ? 34 : 42; return L.divIcon({html: n, className: 'groep', iconSize: [g, g]}); }}).addTo(map);
-const icoon = p => { const t = p.prijs ? kort(p.prijs[0]) : p.status === 'binnenkort' ? 'Plan' : 'Te koop'; return L.divIcon({html: t, className: `pin ${p.best ? 'best' : p.status === 'binnenkort' ? 'binnenkort' : ''} ${gekozen === p ? 'aan' : ''}`, iconSize: [t.length * 7.4 + 14, 26]}); };
+const icoon = p => { const t = p.prijs ? kort(p.prijs[0]) : p.status === 'binnenkort' ? 'Plan' : 'Te koop'; return L.divIcon({html: t, className: `pin ${p.best ? 'best' : p.status === 'binnenkort' ? 'binnenkort' : ''} ${gekozen === p ? 'aan' : ''}`, iconSize: mob.matches ? [t.length * 8 + 18, 32] : [t.length * 7.4 + 14, 26]}); };
 for (const p of P) {
-  p.m = L.marker([p.lat, p.lon], {icon: icoon(p), title: p.naam, alt: p.naam}).on('click', () => open(p, false));
-  p.m.bindTooltip(`<b>${esc(p.naam)}</b><br>${esc(p.plaats)} · ${esc(prijs(p))}`, {direction: 'top', offset: [0, -12]});
+  p.m = L.marker([p.lat, p.lon], {icon: icoon(p), title: p.naam, alt: p.naam}).on('click', () => mob.matches ? toonMini(p) : open(p, false));
+  if (matchMedia('(hover: hover)').matches) p.m.bindTooltip(`<b>${esc(p.naam)}</b><br>${esc(p.plaats)} · ${esc(prijs(p))}`, {direction: 'top', offset: [0, -12]});
 }
 function inbeeld() { if ($('kaart').offsetWidth) map.fitBounds(L.latLng(ALMELO).toBounds(f.km * 2000), {padding: [10, 10]}); }
 
@@ -119,6 +120,11 @@ document.addEventListener('error', e => {
   vak.classList.add('sfeer'); im.src = sfeerUrl(P[im.dataset.foto]);
 }, true);
 const hart = p => `<button type="button" class="hart" data-fav="${p.i}" aria-pressed="${fav.has(p.id)}" aria-label="${esc(p.naam)} bewaren">${HART}</button>`;
+
+const kaartje = p => `<article class="pr ${gekozen === p ? 'aan' : ''}" data-i="${p.i}">${foto(p)}<div>
+    <h2><button type="button">${esc(p.naam)}</button></h2><p>${esc(p.plaats)}, ${p.km.toLocaleString('nl-NL')} km</p>
+    <p class="prijs">${prijs(p)}</p><p>${[p.t.filter(t => t !== 'ovg').map(t => TYPES[t]).join(', '), p.m2 && reeks(p.m2, ' m²'), p.best && p.kamers && `${p.kamers} kamers`].filter(Boolean).join(' · ')}</p>
+    ${p.best ? `<p>${leeftijd(p)}</p>${p.recr ? `<p class="let">${p.recr === true ? 'Vakantiewoning' : 'Waarschijnlijk vakantiewoning'}</p>` : ''}` : ''}    <p class="st ${p.status}">${status(p)}</p>${p.mix ? '<p class="let">Deels bestaand gebouw</p>' : ''}</div>${hart(p)}</article>`;
 
 let lijst = [], toon = 100;
 function teken(houd) {
@@ -133,18 +139,30 @@ function teken(houd) {
   $('aantal').textContent = [np || (!nb && f.aanbod !== 'bestaand') ? (np === 1 ? '1 project' : `${np} projecten`) + (nb || np === 1 ? '' : `, ${nk} te koop`) : '', nb || f.aanbod === 'bestaand' ? (nb === 1 ? '1 bestaand huis' : `${nb} bestaande huizen`) : ''].filter(Boolean).join(' en ');
   $('meer').hidden = lijst.length <= toon; $('meer').textContent = `Toon meer (nog ${lijst.length - toon})`;
   toonSync();
-  $('kaarten').innerHTML = lijst.slice(0, toon).map(p => `<article class="pr ${gekozen === p ? 'aan' : ''}" data-i="${p.i}">${foto(p)}<div>
-    <h2><button type="button">${esc(p.naam)}</button></h2><p>${esc(p.plaats)}, ${p.km.toLocaleString('nl-NL')} km</p>
-    <p class="prijs">${prijs(p)}</p><p>${[p.t.filter(t => t !== 'ovg').map(t => TYPES[t]).join(', '), p.m2 && reeks(p.m2, ' m²'), p.best && p.kamers && `${p.kamers} kamers`].filter(Boolean).join(' · ')}</p>
-    ${p.best ? `<p>${leeftijd(p)}</p>${p.recr ? `<p class="let">${p.recr === true ? 'Vakantiewoning' : 'Waarschijnlijk vakantiewoning'}</p>` : ''}` : ''}    <p class="st ${p.status}">${status(p)}</p>${p.mix ? '<p class="let">Deels bestaand gebouw</p>' : ''}</div>${hart(p)}</article>`).join('')
-    || `<div class="leeg"><p>${alleenFav ? 'Je hebt nog geen projecten bewaard. Klik op het hartje bij een project.' : !BESTAAND && f.aanbod === 'bestaand' ? 'Er zijn hier nog geen bestaande huizen opgehaald.' : 'Niets gevonden met deze filters. Kies een grotere afstand of een ruimere prijs.'}</p><button type="button" id="wis">Filters wissen</button></div>`;
+  const nf = (f.types.length ? 1 : 0) + ['oud','pmin','pmax','slk','m2'].filter(k => f[k] && (k !== 'oud' || f.aanbod !== 'nieuw')).length;
+  $('filterknop').textContent = nf ? `Filters (${nf})` : 'Filters';
+  $('filterklaar').textContent = lijst.length === 1 ? 'Toon 1 resultaat' : `Toon ${lijst.length} resultaten`;
+  $('kaarten').innerHTML = lijst.slice(0, toon).map(kaartje).join('')
+    || `<div class="leeg"><p>${alleenFav ? 'Je hebt nog geen projecten bewaard. Klik op het hartje bij een project.' : !BESTAAND && f.aanbod === 'bestaand' ? 'Hier komen de bestaande huizen te staan.' : 'Niets gevonden met deze filters. Kies een grotere afstand of een ruimere prijs.'}</p><button type="button" id="wis">Filters wissen</button></div>`;
   groep.clearLayers(); groep.addLayers(lijst.map(p => p.m));
   cirkel.setRadius(f.km * 1000);
   $('favn').textContent = fav.size; $('favknop').setAttribute('aria-pressed', alleenFav);
 }
 
+// Telefoon: tik op een pin toont eerst een kaartje onderaan, daarna pas alle informatie
+function kies(p) { const oud = gekozen; gekozen = p; oud?.m.setIcon(icoon(oud)); p?.m.setIcon(icoon(p)); }
+function toonMini(p) { kies(p); $('mini').innerHTML = kaartje(p); $('mini').hidden = false; map.panInside([p.lat, p.lon], {paddingTopLeft: [50, 60], paddingBottomRight: [50, $('mini').offsetHeight + 110]}); }
+function sluitMini() { if ($('mini').hidden) return; $('mini').hidden = true; if ($('detail').hidden) kies(null); }
+map.on('click', sluitMini);
+// De terugknop van de telefoon sluit eerst het open venster
+const laag = () => mob.matches && !history.state?.laag && history.pushState({laag: 1}, '');
+const terug = dicht => history.state?.laag ? history.back() : dicht();
+addEventListener('popstate', () => { if ($('filters').classList.contains('open')) filtersDicht(); else if (!$('detail').hidden) sluit(); });
+if (history.state?.laag) history.replaceState(null, '');
+function filtersDicht() { $('filters').classList.remove('open'); $('filterknop').setAttribute('aria-expanded', false); $('filterknop').focus({preventScroll: true}); }
+
 function open(p, zoom) {
-  const oud = gekozen; gekozen = p; oud?.m.setIcon(icoon(oud)); p.m.setIcon(icoon(p));
+  laag(); const oud = gekozen; gekozen = p; oud?.m.setIcon(icoon(oud)); p.m.setIcon(icoon(p));
   document.querySelectorAll('.pr').forEach(e => e.classList.toggle('aan', +e.dataset.i === p.i));
   if (!zoom) document.querySelector(`.pr[data-i="${p.i}"]`)?.scrollIntoView({block: 'nearest'});
   if ($('kaart').offsetWidth) {
@@ -177,7 +195,7 @@ function toonDetail(h) {
   $('detail').innerHTML = h;
   $('detail').hidden = false; $('detail').scrollTop = 0; $('detail').querySelector('h2').focus({preventScroll: true});
 }
-function sluit() { const p = gekozen; gekozen = null; $('detail').hidden = true; if (p) { p.m.setIcon(icoon(p)); const e = document.querySelector(`.pr[data-i="${p.i}"]`); e?.classList.remove('aan'); e?.querySelector('h2 button').focus({preventScroll: true}); } }
+function sluit() { const p = gekozen; gekozen = null; $('mini').hidden = true; $('detail').hidden = true; if (p) { p.m.setIcon(icoon(p)); const e = document.querySelector(`.pr[data-i="${p.i}"]`); e?.classList.remove('aan'); e?.querySelector('h2 button').focus({preventScroll: true}); } }
 function wijzig(k, v) { f[k] = v; alleenFav = false; bewaar('filters', f); toonFilters(); teken(); if (k === 'km') inbeeld(); }
 
 $('afstand').onclick = e => e.target.dataset.km && wijzig('km', +e.target.dataset.km);
@@ -190,16 +208,28 @@ for (const k of ['koop','binnenkort','mix','kavels','recr']) $(k).onchange = e =
 $('onb').onclick = e => e.target.tagName === 'BUTTON' && wijzig('ponb', !f.ponb);
 $('zoek').oninput = () => teken(); $('filters').onsubmit = e => e.preventDefault();
 $('favknop').onclick = () => { alleenFav = !alleenFav; teken(); if (alleenFav && lijst.length && $('kaart').offsetWidth) map.fitBounds(L.latLngBounds(lijst.map(p => [p.lat, p.lon])).pad(.2), {maxZoom: 13}); };
-$('filterknop').onclick = () => $('filterknop').setAttribute('aria-expanded', $('filters').classList.toggle('open'));
-$('wissel').onclick = () => { const k = document.body.classList.toggle('kaart'); $('wissel').textContent = k ? 'Lijst' : 'Kaart'; if (k) { map.invalidateSize(); inbeeld(); } };
-$('kaarten').onclick = e => {
+$('filterknop').onclick = () => { laag(); $('filters').classList.add('open'); $('filterknop').setAttribute('aria-expanded', true); $('filterdicht').focus(); };
+$('filterdicht').onclick = $('filterklaar').onclick = () => terug(filtersDicht);
+$('filterwis').onclick = wisFilters;
+$('mini').onclick = e => { if (e.target.closest('[data-fav]')) hartKlik(e); else if (gekozen) open(gekozen, false); };
+// Op de telefoon staat de keuze nieuwbouw/bestaand altijd in beeld, los van de andere filters
+const zetAanbod = () => mob.matches ? document.querySelector('header').append($('aanbodvak')) : $('filters').prepend($('aanbodvak'));
+mob.addEventListener('change', () => { zetAanbod(); for (const p of P) p.m.setIcon(icoon(p)); map.invalidateSize(); });
+zetAanbod();
+$('wissel').onclick = () => { const k = document.body.classList.toggle('kaart'); sluitMini(); $('wissel').textContent = k ? 'Lijst' : 'Kaart'; if (k) { map.invalidateSize({pan: false}); if (kaartKm !== f.km) { inbeeld(); kaartKm = f.km; } } };
+let kaartKm;
+function wisFilters() { const {km, aanbod} = f; f = {...STD, types: [], km, aanbod}; alleenFav = false; $('zoek').value = ''; bewaar('filters', f); toonFilters(); teken(); }
+function hartKlik(e) {
   const h = e.target.closest('[data-fav]');
-  if (h) { const p = P[h.dataset.fav]; fav.has(p.id) ? fav.delete(p.id) : fav.add(p.id); bewaar('favorieten', [...fav]); h.setAttribute('aria-pressed', fav.has(p.id)); $('favn').textContent = fav.size; if (alleenFav) teken(true); return; }
-  if (e.target.id === 'wis') { const {km, aanbod} = f; f = {...STD, types: [], km, aanbod}; alleenFav = false; $('zoek').value = ''; bewaar('filters', f); toonFilters(); teken(); return; }
+  if (h) { const p = P[h.dataset.fav]; fav.has(p.id) ? fav.delete(p.id) : fav.add(p.id); bewaar('favorieten', [...fav]); h.setAttribute('aria-pressed', fav.has(p.id)); $('favn').textContent = fav.size; if (alleenFav) teken(true); return true; }
+}
+$('kaarten').onclick = e => {
+  if (hartKlik(e)) return;
+  if (e.target.id === 'wis') return wisFilters();
   const a = e.target.closest('.pr'); if (a) open(P[a.dataset.i], true);
 };
-$('detail').onclick = e => e.target.closest('.sluit') && sluit();
-addEventListener('keydown', e => e.key === 'Escape' && !$('detail').hidden && sluit());
+$('detail').onclick = e => e.target.closest('.sluit') && terug(sluit);
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if ($('filters').classList.contains('open')) terug(filtersDicht); else if (!$('detail').hidden) terug(sluit); });
 
 $('nweg').textContent = window.AFGEVALLEN.length;
 $('weg').innerHTML = window.AFGEVALLEN.map(a => `<li>${a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.naam)}</a>` : esc(a.naam)}, ${esc(a.plaats)}: ${esc(a.reden)}.</li>`).join('');
@@ -208,18 +238,50 @@ $('bronnen').textContent = `Peildatum ${window.PEILDATUM}. Afstanden zijn hemels
 // Bijwerken kan alleen als de site draait via sync.py (start.command); online is er geen server die dit kan doen
 let sync = null, wasBezig = false;
 function syncDatum() { return new Date(BESTAAND.bijgewerkt).toLocaleString('nl-NL', {day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'}); }
+let slotOpen = false;
 function toonSync() {
+  const opSlot = !BESTAAND && !!KLUIS.pakket;
   $('sync').hidden = f.aanbod === 'nieuw' && !sync?.bezig;
-  $('synctekst').textContent = sync?.bezig ? sync.tekst : sync?.fout ? 'Bijwerken mislukt. ' + sync.fout
-    : BESTAAND ? `Bestaande huizen bijgewerkt op ${syncDatum()}.` : sync ? 'Nog geen bestaande huizen opgehaald.' : 'Bestaande huizen zie je alleen op de computer waar je ze ophaalt. Open daar start.command.';
+  $('synctekst').textContent = sync?.bezig ? sync.tekst : sync?.fout ? sync.fout
+    : BESTAAND ? `Bestaande huizen bijgewerkt op ${syncDatum()}.` : opSlot ? 'De bestaande huizen staan achter een wachtwoord.'
+    : sync ? 'Nog geen bestaande huizen opgehaald.' : 'De bestaande huizen staan nog niet online. Open start.command op je Mac en kies "Zet op telefoon".';
   $('syncbalk').hidden = !sync?.bezig; $('syncbalk').value = sync?.deel ?? 0; $('syncknop').hidden = !sync || sync.bezig;
+  $('telknop').hidden = !sync || sync.bezig || !BESTAAND;
+  $('telknop').textContent = !sync?.telefoon ? 'Zet op telefoon' : sync.telefoon === BESTAAND?.bijgewerkt ? 'Ander wachtwoord' : 'Telefoon bijwerken';
+  $('slot').hidden = !(opSlot && !sync) && !slotOpen;
+  $('slot').querySelector('label').textContent = slotOpen ? 'Kies een wachtwoord van minstens 12 tekens. Je vult het één keer in op je telefoon.' : 'Wachtwoord';
+  $('slot').querySelector('[type=submit]').textContent = slotOpen ? 'Zet online' : 'Open';
+  $('ww').autocomplete = slotOpen ? 'new-password' : 'current-password';
 }
+async function naarTelefoon(wachtwoord) {
+  const knop = $('telknop'); knop.disabled = true; $('synctekst').textContent = 'Versleutelen en online zetten';
+  try {
+    const {k, pakket} = await KLUIS.versleutel(window.BESTAAND, wachtwoord);
+    const r = await fetch('api/telefoon', {method: 'POST', headers: {'X-Sync': '1', 'Content-Type': 'application/json'}, body: JSON.stringify(pakket)});
+    const uit = await r.json();
+    if (!r.ok) throw Error(uit.fout);
+    KLUIS.bewaar(k); sync = uit; slotOpen = false; $('ww').value = ''; toonSync();
+    $('synctekst').textContent = 'Klaar. Binnen een paar minuten staat de lijst op je telefoon.';
+  } catch (e) { toonSync(); $('synctekst').textContent = 'Online zetten mislukt. ' + e.message; }
+  knop.disabled = false;
+}
+$('telknop').onclick = () => { if (KLUIS.heeftSleutel() && sync.telefoon && sync.telefoon !== BESTAAND.bijgewerkt) return naarTelefoon(); slotOpen = !slotOpen; toonSync(); if (slotOpen) $('ww').focus(); };
+$('slot').onsubmit = async e => {
+  e.preventDefault(); $('slotfout').textContent = '';
+  const ww = $('ww').value, knop = $('slot').querySelector('[type=submit]');
+  if (slotOpen && ww.length < 12) return void ($('slotfout').textContent = 'Gebruik minstens 12 tekens.');
+  knop.disabled = true;
+  if (slotOpen) await naarTelefoon(ww);
+  else if (await KLUIS.ontgrendel(ww)) return location.reload();
+  else $('slotfout').textContent = 'Dat wachtwoord klopt niet.';
+  knop.disabled = false;
+};
 async function volgSync(start) {
   try {
     const r = await fetch('api/sync', start ? {method: 'POST', headers: {'X-Sync': '1'}} : {cache: 'no-store'});
     if (!r.ok || !r.headers.get('content-type')?.includes('json')) return;
     sync = await r.json();
-  } catch { if (!wasBezig) return; sync = {bezig: false, fout: 'De server op je computer is gestopt.'}; }
+  } catch { if (!wasBezig) return; sync = {bezig: false, fout: 'De server op je computer is gestopt. Open start.command opnieuw.'}; }
   if (wasBezig && !sync.bezig && !sync.fout) return location.reload();
   wasBezig = sync.bezig; toonSync();
   if (sync.bezig) setTimeout(volgSync, 1500);
@@ -227,5 +289,5 @@ async function volgSync(start) {
 $('syncknop').onclick = () => volgSync(true);
 
 toonFilters(); teken(); inbeeld();
-if (['localhost', '127.0.0.1'].includes(location.hostname)) volgSync();
+if (LOKAAL && location.protocol !== 'file:') volgSync();
 }

@@ -2,8 +2,10 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#b23a1e">
 <meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23b23a1e'/%3E%3Cpath d='M6 16 16 7l10 9v10H6z' fill='%23fff'/%3E%3C/svg%3E">
 <meta name="robots" content="noindex,nofollow">
 <title>Nieuwbouw rond Almelo</title>
 <link rel="stylesheet" href="vendor/leaflet.min.css">
@@ -18,7 +20,8 @@
   <button id="favknop" type="button" aria-pressed="false">Bewaard <span id="favn">0</span></button>
 </header>
 <form id="filters" autocomplete="off">
-  <fieldset><legend>Aanbod</legend><div class="seg" id="aanbod"><button type="button" data-aanbod="nieuw">Nieuwbouw</button><button type="button" data-aanbod="bestaand">Bestaand</button><button type="button" data-aanbod="alles">Alles</button></div></fieldset>
+  <div class="sheetkop"><h2>Filters</h2><button type="button" id="filterdicht" aria-label="Filters sluiten">×</button></div>
+  <fieldset id="aanbodvak"><legend>Aanbod</legend><div class="seg" id="aanbod"><button type="button" data-aanbod="nieuw">Nieuwbouw</button><button type="button" data-aanbod="bestaand">Bestaand</button><button type="button" data-aanbod="alles">Alles</button></div></fieldset>
   <fieldset id="oudvak"><legend>Leeftijd bestaand huis</legend><select id="oud" aria-label="Maximale leeftijd van een bestaand huis"><option value="0">Alle bouwjaren</option></select>
     <label class="vink"><input type="checkbox" id="recr"> Ook vakantiewoningen</label></fieldset>
   <fieldset class="afstand"><legend>Afstand tot Almelo</legend><div class="seg" id="afstand"></div></fieldset>
@@ -33,12 +36,14 @@
     <label class="vink"><input type="checkbox" id="mix"> Deels bestaand gebouw</label>
     <label class="vink"><input type="checkbox" id="kavels"> Losse bouwkavels</label></div></fieldset>
   <fieldset class="soort"><legend>Soort woning</legend><div class="chips" id="types"></div></fieldset>
+  <div class="sheetvoet"><button type="button" id="filterwis">Wissen</button><button type="button" id="filterklaar"></button></div>
 </form>
 <main>
   <section id="lijst" aria-label="Projecten">
     <div class="balk"><p id="aantal" role="status"></p>
       <select id="sorteer" aria-label="Sorteren"><option value="km">Dichtbij eerst</option><option value="laag">Prijs laag-hoog</option><option value="hoog">Prijs hoog-laag</option><option value="nieuwst">Nieuwste bouwjaar</option><option value="vrij">Meeste vrij</option></select></div>
-    <div id="sync" hidden><p id="synctekst" role="status"></p><progress id="syncbalk" max="1" hidden></progress><button id="syncknop" type="button" hidden>Bijwerken</button></div>
+    <div id="sync" hidden><p id="synctekst" role="status"></p><progress id="syncbalk" max="1" hidden></progress><button id="syncknop" type="button" hidden>Bijwerken</button><button id="telknop" type="button" hidden></button>
+      <form id="slot" hidden><input type="text" name="username" value="nieuwbouwkaart" autocomplete="username" hidden><label for="ww"></label><div class="rij"><input id="ww" type="password" required><button type="submit"></button></div><p id="slotfout" role="alert"></p></form></div>
     <p id="onb" hidden></p>
     <div id="kaarten"></div>
     <button type="button" id="meer" hidden></button>
@@ -47,14 +52,13 @@
       <p id="bronnen"></p>
     </footer>
   </section>
-  <section id="kaartvak" aria-label="Kaart"><div id="kaart"></div></section>
+  <section id="kaartvak" aria-label="Kaart"><div id="kaart"></div><div id="mini" hidden></div></section>
   <aside id="detail" aria-label="Projectinformatie" hidden></aside>
 </main>
 <button id="wissel" type="button">Kaart</button>
 <script src="vendor/leaflet.min.js"></script>
 <script src="vendor/leaflet.markercluster.min.js"></script>
 <script src="data.js"></script>
-<script src="bestaand.js" onerror="window.BESTAAND=null"></script>
-<script src="app.js"></script>
+<script src="kluis.js"></script>
 </body>
 </html>
