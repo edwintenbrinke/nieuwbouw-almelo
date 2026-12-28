@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<title>Nieuwbouw rond Almelo</title>
+<link rel="stylesheet" href="vendor/leaflet.min.css">
+<link rel="stylesheet" href="vendor/MarkerCluster.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Nieuwbouw rond Almelo</h1>
+  <input id="zoek" type="search" placeholder="Zoek op plaats of project" aria-label="Zoek op plaats of project">
+  <button id="filterknop" type="button" aria-expanded="false" aria-controls="filters">Filters</button>
+  <button id="favknop" type="button" aria-pressed="false">Bewaard <span id="favn">0</span></button>
+</header>
+<form id="filters" autocomplete="off">
+  <fieldset class="afstand"><legend>Afstand tot Almelo</legend><div class="seg" id="afstand"></div></fieldset>
+  <fieldset><legend>Prijs</legend><div class="rij">
+    <select id="pmin" aria-label="Minimumprijs"></select><span>tot</span><select id="pmax" aria-label="Maximumprijs"></select></div></fieldset>
+  <fieldset><legend>Minimaal</legend><div class="rij">
+    <select id="slk" aria-label="Minimum aantal slaapkamers"><option value="0">Slaapkamers</option><option value="1">1+ slaapkamer</option><option value="2">2+ slaapkamers</option><option value="3">3+ slaapkamers</option><option value="4">4+ slaapkamers</option></select>
+    <select id="m2" aria-label="Minimale woonoppervlakte"><option value="0">Oppervlakte</option><option value="50">50+ m²</option><option value="75">75+ m²</option><option value="100">100+ m²</option><option value="125">125+ m²</option><option value="150">150+ m²</option></select></div></fieldset>
+  <fieldset><legend>Tonen</legend><div class="vinken">
+    <label class="vink"><input type="checkbox" id="koop" checked> Nu te koop</label>
+    <label class="vink"><input type="checkbox" id="binnenkort" checked> Binnenkort of in plan</label>
+    <label class="vink"><input type="checkbox" id="mix"> Deels bestaand gebouw</label>
+    <label class="vink"><input type="checkbox" id="kavels"> Losse bouwkavels</label></div></fieldset>
+  <fieldset class="soort"><legend>Soort woning</legend><div class="chips" id="types"></div></fieldset>
+</form>
+<main>
+  <section id="lijst" aria-label="Projecten">
+    <div class="balk"><p id="aantal" role="status"></p>
+      <select id="sorteer" aria-label="Sorteren"><option value="km">Dichtbij eerst</option><option value="laag">Prijs laag-hoog</option><option value="hoog">Prijs hoog-laag</option><option value="vrij">Meeste vrij</option></select></div>
+    <p id="onb" hidden></p>
+    <div id="kaarten"></div>
+    <footer>
+      <details><summary>Niet opgenomen (<span id="nweg"></span>)</summary><p>Deze projecten kwam ik tegen, maar ze zijn geen nieuwbouw, niet meer te koop of niet te controleren.</p><ul id="weg"></ul></details>
+      <p id="bronnen"></p>
+    </footer>
+  </section>
+  <section id="kaartvak" aria-label="Kaart"><div id="kaart"></div></section>
+  <aside id="detail" aria-label="Projectinformatie" hidden></aside>
+</main>
+<button id="wissel" type="button">Kaart</button>
+<script src="vendor/leaflet.min.js"></script>
+<script src="vendor/leaflet.markercluster.min.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
