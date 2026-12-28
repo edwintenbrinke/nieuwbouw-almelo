@@ -25,4 +25,4 @@ Foto's worden rechtstreeks vanaf nieuwbouw.nl geladen en staan niet in deze map.
 
 Projecten zonder eigen foto krijgen een sfeerbeeld van Unsplash dat past bij het woningtype. Dat staat er ook bij. De lijst staat bovenaan `app.js` (`SFEER`).
 
-Online: https://edwintenbrinke.github.io/nieuwbouw-almelo/ (GitHub Pages, branch `main`). Een push naar `main` werkt de site bij. De pagina vraagt zoekmachines om hem niet te tonen.
+Online: https://edwintenbrinke.github.io/nieuwbouw-almelo/ (GitHub Pages, branch `main`). Een push naar `main` werkt de site bij. Hoog bij een wijziging in `app.js`, `style.css` of `data.js` het nummer `?v=` in `index.html` op, anders houden browsers tot tien minuten de oude versie vast. De pagina vraagt zoekmachines om hem niet te tonen.
